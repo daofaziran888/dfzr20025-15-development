@@ -15,6 +15,7 @@ class Store:
         self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.active = ContextVar("workbench_transaction", default=None)
+        self.batch = ContextVar("workbench_batch_transaction", default=None)
         with closing(self.connect()) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS modules (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
@@ -52,10 +53,38 @@ class Store:
         ).fetchone()
         return json.loads(row[0]) if row else []
 
+    @contextmanager
+    def transaction(self, *modules):
+        """Edit several modules in one durable transaction (all-or-nothing)."""
+        names = tuple(dict.fromkeys(modules))
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            staged = {name: self.read(db, name) for name in names}
+            token = self.batch.set((db, staged))
+            try:
+                yield staged
+                for name, records in staged.items():
+                    db.execute(
+                        "INSERT INTO modules(name, records) VALUES (?,?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (name, json.dumps(records, ensure_ascii=False)),
+                    )
+            finally:
+                self.batch.reset(token)
+
     def module_names(self):
-        return sorted(SEED_ROWS)
+        return sorted(set(SEED_ROWS) | set(self.known_modules()))
+
+    def known_modules(self):
+        with closing(self.connect()) as db:
+            return {
+                row[0] for row in db.execute("SELECT name FROM modules")
+            }
 
     def rows(self, module):
+        batch = self.batch.get()
+        if batch and module in batch[1]:
+            return batch[1][module]
         active = self.active.get()
         if active:
             db, current, records = active

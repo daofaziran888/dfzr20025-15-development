@@ -22,6 +22,11 @@ from app.services.violation import ViolationService
 from app.services.renewal import RenewalService
 from app.services.production import ProductionService
 from app.services.indicator import IndicatorService
+from app.services.materials import (
+    EnvMaterialService,
+    SupplementSlipService,
+    VerificationService,
+)
 
 SERVICES: dict[str, BaseModuleService] = {
     "zone": ZoneService(),
@@ -44,6 +49,9 @@ SERVICES: dict[str, BaseModuleService] = {
     "renewal": RenewalService(),
     "production": ProductionService(),
     "indicator": IndicatorService(),
+    "supplement_slip": SupplementSlipService(),
+    "env_material": EnvMaterialService(),
+    "verification": VerificationService(),
 }
 
 

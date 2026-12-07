@@ -685,4 +685,8 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "备注": "已启动整改流程"
         },
     ],
+    # 附条件审核流程使用独立登记表；初始为空，避免把示例数据当成真实补件依据。
+    "supplement_slip": [],
+    "env_material": [],
+    "verification": [],
 }
